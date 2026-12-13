@@ -1,0 +1,19 @@
+# Build and test outputs
+bin/
+obj/
+TestResults/
+artifacts/
+
+# Local verification
+.temp/
+*.log
+
+# IDE / OS
+.vs/
+.idea/
+.vscode/*
+!.vscode/settings.json
+*.user
+*.suo
+Thumbs.db
+.DS_Store

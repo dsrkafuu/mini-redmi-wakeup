@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/MiniRedmiWakeup/MiniRedmiWakeup.csproj" />
+  <Project Path="tests/MiniRedmiWakeup.Tests/MiniRedmiWakeup.Tests.csproj" />
+</Solution>
