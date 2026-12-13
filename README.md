@@ -5,7 +5,7 @@ Windows 托盘小工具。显示器从息屏状态唤醒后，如果只剩 Sculp
 ## 使用
 
 1. 在 Windows 11 x64 上安装 .NET 10 Desktop Runtime x64。确认两块屏已设为「扩展这些显示器」，并将红米设为主显示器。
-2. 将压缩包完整解压到固定目录，运行 `MiniRedmiWakeup.exe`。程序以当前用户身份运行，每个会话只保留一个实例。
+2. 将单文件程序 `MiniRedmiWakeup-v<版本号>-win-x64.exe` 放到固定目录并运行。程序以当前用户身份运行，每个会话只保留一个实例。
 3. 右键橙色显示器托盘图标，选择「查看显示布局」，确认显示「当前布局符合息屏前的恢复条件」。需要登录时自动运行可勾选「开机启动」。
 
 | 屏幕 | PnP 型号 | 接口 |
@@ -33,6 +33,6 @@ mise exec -- dotnet test -c Release --no-build
 ./package-release.ps1 -Dotnet (mise which dotnet)
 ```
 
-Release 程序位于 `src/MiniRedmiWakeup/bin/Release/net10.0-windows/win-x64/`。打包脚本在 `src/MiniRedmiWakeup/bin/` 生成带版本号的 ZIP。运行 `./tools/generate-icons.ps1` 可重新生成多尺寸图标。
+日常构建产物位于 `src/MiniRedmiWakeup/bin/Release/net10.0-windows/win-x64/`。发布脚本生成 `src/MiniRedmiWakeup/bin/MiniRedmiWakeup-v<版本号>-win-x64.exe`，内嵌托盘图标，使用系统安装的 .NET 10 Desktop Runtime x64。运行 `./tools/generate-icons.ps1` 可重新生成多尺寸图标。
 
 [技术方案与实机验收](docs/technical-plan.md)包含触发条件和验证步骤。

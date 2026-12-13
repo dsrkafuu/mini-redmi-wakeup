@@ -2,34 +2,34 @@ param([string]$Dotnet = 'dotnet')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $PSScriptRoot 'src/MiniRedmiWakeup'
-$project = Join-Path $root 'MiniRedmiWakeup.csproj'
+$name = 'MiniRedmiWakeup'
+$root = Join-Path $PSScriptRoot "src/$name"
+$project = Join-Path $root "$name.csproj"
 [xml]$xml = Get-Content -LiteralPath $project -Raw
-$config = $xml.Project.PropertyGroup
-if ($config.Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$' -or $config.RuntimeIdentifier -ne 'win-x64') {
-  throw 'Expected a release version and win-x64 runtime.'
+$version = $xml.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$') {
+  throw "Invalid release version: $version"
 }
-$output = Join-Path $root "bin/Release/$($config.TargetFramework)/$($config.RuntimeIdentifier)"
-$zip = Join-Path $root "bin/MiniRedmiWakeup-$($config.Version)-x64.zip"
-$staging = Join-Path $PSScriptRoot '.temp/package-release'
-$partial = Join-Path $staging "$([guid]::NewGuid()).zip"
+
+$stage = Join-Path $PSScriptRoot ".temp/package-release/$([guid]::NewGuid())"
+$output = Join-Path $root "bin/$name-v$version-win-x64.exe"
 
 Push-Location $PSScriptRoot
 try {
-  & $Dotnet build $project -c Release --no-self-contained
-  if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
+  & $Dotnet publish $project -c Release -r win-x64 --no-self-contained -o $stage
+  if ($LASTEXITCODE -ne 0) { throw "Publish failed ($LASTEXITCODE)" }
 
-  $files = foreach ($suffix in 'exe', 'dll', 'deps.json', 'runtimeconfig.json') {
-    (Get-Item -LiteralPath (Join-Path $output "MiniRedmiWakeup.$suffix")).FullName
+  $files = @(Get-ChildItem -LiteralPath $stage -Force)
+  if ($files.Count -ne 1 -or $files[0].Name -ne "$name.exe" -or $files[0].PSIsContainer) {
+    throw "Expected only $name.exe in $stage. Found: $($files.Name -join ', ')"
   }
-  $version = (Get-Item -LiteralPath $files[0]).VersionInfo.ProductVersion
-  if ($version.Split('+')[0] -ne $config.Version) { throw "Unexpected EXE version: $version" }
-  [IO.Directory]::CreateDirectory($staging) | Out-Null
-  Compress-Archive -LiteralPath $files -DestinationPath $partial
-  Move-Item -LiteralPath $partial -Destination $zip -Force
-  Write-Output $zip
+  $exe = $files[0]
+  if ($exe.VersionInfo.ProductVersion.Split('+')[0] -ne $version.Split('+')[0]) {
+    throw "Unexpected EXE version: $($exe.VersionInfo.ProductVersion)"
+  }
+
+  Move-Item -LiteralPath $exe.FullName -Destination $output -Force
+  [IO.Directory]::Delete($stage)
+  Write-Output $output
 }
-finally {
-  Pop-Location
-  if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Force }
-}
+finally { Pop-Location }
