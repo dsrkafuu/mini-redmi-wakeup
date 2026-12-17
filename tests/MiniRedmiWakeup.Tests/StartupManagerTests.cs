@@ -51,4 +51,43 @@ public sealed class StartupManagerTests
     }
     finally { Registry.CurrentUser.DeleteSubKey(subkey); }
   }
+
+  [Fact]
+  public void DetectsAndClearsDisabledStartupApprovedEntries()
+  {
+    var id = Guid.NewGuid().ToString("N");
+    var runSubkey = $@"Software\MiniRedmiWakeup.Tests.Run-{id}";
+    var approvedSubkey = $@"Software\MiniRedmiWakeup.Tests.Approved-{id}";
+    using var runKey = Registry.CurrentUser.CreateSubKey(runSubkey, true, RegistryOptions.Volatile);
+    using var approvedKey = Registry.CurrentUser.CreateSubKey(approvedSubkey, true, RegistryOptions.Volatile);
+    try
+    {
+      runKey.SetValue(Name, $"\"{Current}\"", RegistryValueKind.String);
+      Assert.True(StartupManager.IsEnabled(runKey, null, Current));
+      Assert.True(StartupManager.IsEnabled(runKey, approvedKey, Current));
+
+      approvedKey.SetValue(Name, new byte[] { 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
+      Assert.True(StartupManager.IsEnabled(runKey, approvedKey, Current));
+
+      approvedKey.SetValue(Name, new byte[] { 0x01, 0, 0, 0, 0x37, 0x23, 0x9C, 0x51, 0xD4, 0x8A, 0xDD, 0x01 }, RegistryValueKind.Binary);
+      Assert.False(StartupManager.IsEnabled(runKey, approvedKey, Current));
+
+      approvedKey.SetValue(Name, new byte[] { 0x03, 0, 0, 0, 0x74, 0x6E, 0x89, 0xBC, 0xEB, 0x59, 0xDD, 0x01 }, RegistryValueKind.Binary);
+      Assert.False(StartupManager.IsEnabled(runKey, approvedKey, Current));
+
+      StartupManager.SetEnabled(runKey, approvedKey, true, Current);
+      Assert.True(StartupManager.IsEnabled(runKey, approvedKey, Current));
+      Assert.Null(approvedKey.GetValue(Name));
+
+      approvedKey.SetValue(Name, new byte[] { 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
+      StartupManager.SetEnabled(runKey, approvedKey, false, Current);
+      Assert.Null(runKey.GetValue(Name));
+      Assert.Null(approvedKey.GetValue(Name));
+    }
+    finally
+    {
+      Registry.CurrentUser.DeleteSubKey(runSubkey, throwOnMissingSubKey: false);
+      Registry.CurrentUser.DeleteSubKey(approvedSubkey, throwOnMissingSubKey: false);
+    }
+  }
 }

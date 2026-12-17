@@ -12,7 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <Product>Mini Redmi Wakeup</Product>
     <Description>Restore the saved extended desktop when the Redmi display drops out on wake.</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>

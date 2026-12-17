@@ -5,6 +5,7 @@ namespace MiniRedmiWakeup.Tray;
 internal static class StartupManager
 {
   private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+  private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
   private const string Name = "MiniRedmiWakeup";
   private static string Executable => Environment.ProcessPath
     ?? throw new InvalidOperationException("无法确定程序路径");
@@ -31,10 +32,17 @@ internal static class StartupManager
         && file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) ? path : null;
   }
 
+  internal static bool IsApproved(RegistryKey? approvedKey) =>
+    approvedKey?.GetValue(Name) is not byte[] data || data.Length == 0 || (data[0] & 1) == 0;
+
+  internal static bool IsEnabled(RegistryKey? runKey, RegistryKey? approvedKey, string executable) =>
+    string.Equals(ReadPath(runKey), executable, StringComparison.OrdinalIgnoreCase) && IsApproved(approvedKey);
+
   public static bool IsEnabled()
   {
-    using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-    return string.Equals(ReadPath(key), Executable, StringComparison.OrdinalIgnoreCase);
+    using var runKey = Registry.CurrentUser.OpenSubKey(RunKey);
+    using var approvedKey = Registry.CurrentUser.OpenSubKey(ApprovedKey);
+    return IsEnabled(runKey, approvedKey, Executable);
   }
 
   public static void RefreshPath()
@@ -52,15 +60,27 @@ internal static class StartupManager
 
   public static void SetEnabled(bool enabled)
   {
-    using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-    if (key.GetValue(Name) is not null && ReadPath(key) is null)
+    using var runKey = Registry.CurrentUser.CreateSubKey(RunKey);
+    using var approvedKey = Registry.CurrentUser.OpenSubKey(ApprovedKey, writable: true);
+    SetEnabled(runKey, approvedKey, enabled, enabled ? Executable : string.Empty);
+  }
+
+  internal static void SetEnabled(RegistryKey runKey, RegistryKey? approvedKey, bool enabled, string executable)
+  {
+    if (runKey.GetValue(Name) is not null && ReadPath(runKey) is null)
       throw new InvalidOperationException("已存在自定义启动命令，请先在 Windows 中检查该启动项。");
     if (enabled)
     {
-      var command = $"\"{Executable}\"";
+      var command = $"\"{executable}\"";
       if (ParsePath(command) is null) throw new InvalidOperationException("请使用 MiniRedmiWakeup.exe 启动程序。");
-      key.SetValue(Name, command, RegistryValueKind.String);
+      runKey.SetValue(Name, command, RegistryValueKind.String);
+      if (!IsApproved(approvedKey))
+        approvedKey!.DeleteValue(Name, throwOnMissingValue: false);
     }
-    else key.DeleteValue(Name, throwOnMissingValue: false);
+    else
+    {
+      runKey.DeleteValue(Name, throwOnMissingValue: false);
+      approvedKey?.DeleteValue(Name, throwOnMissingValue: false);
+    }
   }
 }
